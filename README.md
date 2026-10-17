@@ -9,6 +9,30 @@ Shared chrome, mock commerce data, cookie stores, zone routing and auth helpers 
 [`@dmitra088/nextshop-web-kit`](https://github.com/dmitra088/nextshop-web-kit). The workspace's `docs/contracts.md`
 is the binding contract (routes, ports, env, cookies, auth behaviour, Docker, CI).
 
+## Install
+
+`@dmitra088/nextshop-web-kit` comes from GitHub Packages, which needs a token even for your own private packages.
+`.npmrc` reads it from `NODE_AUTH_TOKEN`, and the GitHub CLI's token works (it has `read:packages`):
+
+```powershell
+# PowerShell (the variable lasts for this terminal only)
+$env:NODE_AUTH_TOKEN = gh auth token
+npm ci
+```
+
+```sh
+# Git Bash, macOS, Linux
+NODE_AUTH_TOKEN=$(gh auth token) npm ci
+```
+
+Without it npm stops with `E401 Unauthorized … nextshop-web-kit`. If a failed install leaves a half-written
+`node_modules` that Windows won't let npm remove (`EPERM`), close editors using the folder, delete `node_modules` and
+run the install again.
+
+On its own this repo runs only the storefront zone, at http://localhost:3100. To run the whole site, clone
+[nextshop-infra](https://github.com/dmitra088/nextshop-infra), the workspace root: `npm run clone` there fetches every
+repo into place, then `npm install` (with the same token) and `npm run dev` serve it at http://localhost:3000.
+
 ## Routes
 
 | Path | What | Notes |
