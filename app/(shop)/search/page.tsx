@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
-import { products, productsUnder } from "@dmitra088/nextshop-web-kit/commerce/catalog";
+import {
+  catalogQueryParams,
+  getDepartmentCounts,
+  listProducts,
+  refineSearch,
+} from "@dmitra088/nextshop-web-kit/api/catalog";
 import {
   parseCatalogQuery,
-  runCatalogQuery,
-  searchCatalog,
   toSearchParams,
   type SearchParams,
 } from "@dmitra088/nextshop-web-kit/commerce/catalog-query";
@@ -12,7 +15,7 @@ import Breadcrumbs from "@dmitra088/nextshop-web-kit/ui/breadcrumbs";
 import DepartmentTiles from "@dmitra088/nextshop-web-kit/ui/department-tiles";
 import CatalogView from "@/components/catalog/catalog-view";
 import FacetForm from "@/components/catalog/facet-form";
-import { DepartmentList } from "@/components/catalog/rail";
+import { departmentItems, DepartmentList } from "@/components/catalog/rail";
 
 type SearchPageProps = { searchParams: Promise<SearchParams> };
 
@@ -21,15 +24,10 @@ export async function generateMetadata({ searchParams }: SearchPageProps): Promi
   return { title: q ? `Search: ${q}` : "Search" };
 }
 
-const allDepartments = departments.map((department) => ({
-  label: department.name,
-  href: categoryHref(department.slug),
-  count: productsUnder([department.slug]).length,
-}));
-
 export default async function SearchPage({ searchParams }: SearchPageProps) {
   const query = parseCatalogQuery(await searchParams);
 
+  // The landing is static: without a term there's nothing to ask catalog-service.
   if (!query.q) {
     return (
       <div className="page pt-6 pb-10">
@@ -45,17 +43,22 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
     );
   }
 
-  const result = runCatalogQuery(products, query);
+  const [result, matches] = await Promise.all([listProducts(catalogQueryParams(query)), refineSearch(query.q)]);
 
-  // The reduced rail: each department with matches promotes the query to that department's category page.
-  const matches = searchCatalog(query.q);
-  const refine = departments
-    .map((department) => ({
-      label: department.name,
-      href: `${categoryHref(department.slug)}?q=${encodeURIComponent(query.q)}`,
-      count: matches.filter((product) => product.path[0] === department.slug).length,
-    }))
-    .filter((item) => item.count > 0);
+  // The reduced rail: each department with matches promotes the query to that department's category page. Order and
+  // labels come from the static taxonomy, the counts from the service (which counts the term alone, no other filter).
+  const refine = departments.flatMap((department) => {
+    const count = matches.find((match) => match.slug === department.slug)?.count ?? 0;
+    const href = `${categoryHref(department.slug)}?q=${encodeURIComponent(query.q)}`;
+    return count > 0 ? [{ label: department.name, href, count }] : [];
+  });
+  const departmentList =
+    refine.length > 0 ? (
+      <DepartmentList title="Refine within" items={refine} />
+    ) : (
+      // No results still shows the rail: browsing is the fallback for a failed query, with every department's count.
+      <DepartmentList title="Browse departments" items={departmentItems(await getDepartmentCounts())} />
+    );
   const facetPreserve = [
     ...toSearchParams({ ...query, types: [], min: undefined, max: undefined, rating: undefined, page: 1 }).entries(),
   ];
@@ -70,12 +73,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
       queryIsFilter={false}
       rail={
         <>
-          {refine.length > 0 ? (
-            <DepartmentList title="Refine within" items={refine} />
-          ) : (
-            // No results still shows the rail: browsing is the fallback for a failed query.
-            <DepartmentList title="Browse departments" items={allDepartments} />
-          )}
+          {departmentList}
           <FacetForm
             key={toSearchParams(query).toString()}
             selectedTypes={[]}

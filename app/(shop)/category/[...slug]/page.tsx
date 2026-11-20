@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { productsUnder } from "@dmitra088/nextshop-web-kit/commerce/catalog";
+import { catalogQueryParams, getDepartmentCounts, listProducts } from "@dmitra088/nextshop-web-kit/api/catalog";
 import {
   parseCatalogQuery,
-  runCatalogQuery,
   toSearchParams,
   type SearchParams,
 } from "@dmitra088/nextshop-web-kit/commerce/catalog-query";
@@ -25,20 +24,22 @@ export async function generateMetadata({ params }: CategoryPageProps): Promise<M
 /** One template for department, category and subcategory pages; the facets adapt to depth. */
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
+  // The static taxonomy decides what exists, so an unknown path is a 404 without a call to catalog-service.
   const taxonomy = resolveTaxonomy(slug);
   if (!taxonomy) notFound();
 
   const query = parseCatalogQuery(await searchParams);
   const pathname = categoryHref(...slug);
-  const result = runCatalogQuery(productsUnder(slug), query);
+  const [result, counts] = await Promise.all([listProducts(catalogQueryParams(query, slug)), getDepartmentCounts()]);
 
-  // A category whose children are product types (Audio → Headphones, Speakers…) offers them as a Type facet.
+  // A category whose children are product types (Audio → Headphones, Speakers…) offers them as a Type facet. Every
+  // type the taxonomy lists is offered: the API leaves zero counts out of facets.types.
   const { category, subcategory, trail } = taxonomy;
   const types = category && !subcategory ? (category.subcategories ?? []) : [];
   const typeOptions = types.map((type) => ({
     value: type.slug,
     label: type.name,
-    count: result.base.filter((product) => product.path[2] === type.slug).length,
+    count: result.facets.types[type.slug] ?? 0,
   }));
   const current = trail[trail.length - 1];
   const facetPreserve = [
@@ -55,7 +56,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
       typeLabels={Object.fromEntries(types.map((type) => [type.slug, type.name]))}
       rail={
         <>
-          <CategoryNav taxonomy={taxonomy} />
+          <CategoryNav taxonomy={taxonomy} counts={counts} />
           <FacetForm
             key={toSearchParams(query).toString()}
             types={typeOptions}

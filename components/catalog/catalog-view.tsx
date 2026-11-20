@@ -1,11 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
-import {
-  hrefWith,
-  runCatalogQuery,
-  SORTS,
-  toSearchParams,
-  type CatalogQuery,
-} from "@dmitra088/nextshop-web-kit/commerce/catalog-query";
+import type { ProductPage } from "@dmitra088/nextshop-web-kit/api/catalog";
+import { hrefWith, SORTS, toSearchParams, type CatalogQuery } from "@dmitra088/nextshop-web-kit/commerce/catalog-query";
 import { formatCount } from "@dmitra088/nextshop-web-kit/commerce/format";
 import Breadcrumbs from "@dmitra088/nextshop-web-kit/ui/breadcrumbs";
 import { ProductGrid } from "@dmitra088/nextshop-web-kit/ui/product-card";
@@ -18,7 +13,8 @@ import SortSelect from "./sort-select";
 type CatalogViewProps = {
   pathname: string;
   query: CatalogQuery;
-  result: ReturnType<typeof runCatalogQuery>;
+  /** One page from catalog-service. Its `page` is clamped by the service, so a page past the end shows the last. */
+  result: ProductPage;
   title: string;
   breadcrumbs: ComponentProps<typeof Breadcrumbs>;
   /** Left-column content: department navigation and facets. On mobile it opens as the filter sheet. */

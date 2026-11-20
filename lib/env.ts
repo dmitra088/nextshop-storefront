@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 // Runtime config is server-side env read at runtime, never NEXT_PUBLIC_*, so one image runs in every environment.
-// web-kit's auth/server reads PUBLIC_URL and AUTH_INTERNAL_URL itself; this checks them once at startup so a broken
-// deploy fails fast instead of on the first signed-in request.
+// web-kit reads these URLs itself (auth/server PUBLIC_URL and AUTH_INTERNAL_URL, the catalog client
+// CATALOG_INTERNAL_URL); this checks them once at startup so a broken deploy fails fast instead of on the first request
+// that needs one.
 
 const blankToUndefined = (value: unknown) => (typeof value === "string" && value.trim() === "" ? undefined : value);
 
@@ -13,6 +14,7 @@ const httpUrl = (name: string) =>
 const DEV_DEFAULTS = {
   PUBLIC_URL: "http://localhost:3000",
   AUTH_INTERNAL_URL: "http://localhost:4000",
+  CATALOG_INTERNAL_URL: "http://localhost:4001",
 } as const;
 
 const schema = z.object({
@@ -20,6 +22,8 @@ const schema = z.object({
   PUBLIC_URL: httpUrl("PUBLIC_URL"),
   /** Where server code reaches auth-service directly (the compose network in production). */
   AUTH_INTERNAL_URL: httpUrl("AUTH_INTERNAL_URL"),
+  /** Where the catalog pages reach catalog-service directly (the compose network in production). */
+  CATALOG_INTERNAL_URL: httpUrl("CATALOG_INTERNAL_URL"),
   /** The deployed commit, reported by /healthz. */
   GIT_SHA: z.preprocess(blankToUndefined, z.string().trim().min(1).default("dev")),
 });
@@ -38,6 +42,7 @@ export function parseEnv(source: Record<string, string | undefined>): Storefront
         ...source,
         PUBLIC_URL: blankToUndefined(source.PUBLIC_URL) ?? DEV_DEFAULTS.PUBLIC_URL,
         AUTH_INTERNAL_URL: blankToUndefined(source.AUTH_INTERNAL_URL) ?? DEV_DEFAULTS.AUTH_INTERNAL_URL,
+        CATALOG_INTERNAL_URL: blankToUndefined(source.CATALOG_INTERNAL_URL) ?? DEV_DEFAULTS.CATALOG_INTERNAL_URL,
       };
   const result = schema.safeParse(input);
   if (!result.success) {

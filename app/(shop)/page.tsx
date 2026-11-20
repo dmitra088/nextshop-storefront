@@ -1,11 +1,10 @@
-import { deals, products } from "@dmitra088/nextshop-web-kit/commerce/catalog";
+import { connection } from "next/server";
+import { listProducts } from "@dmitra088/nextshop-web-kit/api/catalog";
 import DepartmentTiles from "@dmitra088/nextshop-web-kit/ui/department-tiles";
 import { ProductGrid } from "@dmitra088/nextshop-web-kit/ui/product-card";
 import ZoneLink from "@dmitra088/nextshop-web-kit/ui/zone-link";
 
 // Now that the header, rail and footer carry navigation, the home page is free to merchandise. No breadcrumb: it is the root.
-
-const popular = [...products].sort((a, b) => b.reviews - a.reviews).slice(0, 8);
 
 function SectionHeading({
   id,
@@ -33,7 +32,17 @@ function SectionHeading({
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  // Rendered per request, and never by next build: the build renders a page alongside its layout, so the shell's
+  // request reads alone wouldn't stop this page calling catalog-service from the build machine.
+  await connection();
+  // Both rails come from catalog-service: the first four products on sale in id order, and the eight with the most
+  // reviews ("reviews" is an API-only sort, never in the sort select).
+  const [deals, popular] = await Promise.all([
+    listProducts({ deals: true, pageSize: 4 }),
+    listProducts({ sort: "reviews", pageSize: 8 }),
+  ]);
+
   return (
     <div className="page flex flex-col gap-12 pt-6 pb-10">
       <section
@@ -64,7 +73,7 @@ export default function HomePage() {
 
       <section aria-labelledby="deals-heading">
         <SectionHeading id="deals-heading" title="Today's deals" href="/products?deals=1" linkLabel="See all deals" />
-        <ProductGrid products={deals.slice(0, 4)} />
+        <ProductGrid products={deals.items} />
       </section>
 
       <section aria-labelledby="popular-heading">
@@ -74,7 +83,7 @@ export default function HomePage() {
           href="/products?sort=rating"
           linkLabel="Top rated"
         />
-        <ProductGrid products={popular} />
+        <ProductGrid products={popular.items} />
       </section>
     </div>
   );

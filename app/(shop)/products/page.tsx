@@ -1,15 +1,13 @@
 import type { Metadata } from "next";
-import { products, productsUnder } from "@dmitra088/nextshop-web-kit/commerce/catalog";
+import { catalogQueryParams, getDepartmentCounts, listProducts } from "@dmitra088/nextshop-web-kit/api/catalog";
 import {
   parseCatalogQuery,
-  runCatalogQuery,
   toSearchParams,
   type SearchParams,
 } from "@dmitra088/nextshop-web-kit/commerce/catalog-query";
-import { categoryHref, departments } from "@dmitra088/nextshop-web-kit/commerce/taxonomy";
 import CatalogView from "@/components/catalog/catalog-view";
 import FacetForm from "@/components/catalog/facet-form";
-import { DepartmentList } from "@/components/catalog/rail";
+import { departmentItems, DepartmentList } from "@/components/catalog/rail";
 
 type ProductsPageProps = { searchParams: Promise<SearchParams> };
 
@@ -19,16 +17,11 @@ export async function generateMetadata({ searchParams }: ProductsPageProps): Pro
   return { title: titleFor(parseCatalogQuery(await searchParams).deals) };
 }
 
-const departmentItems = departments.map((department) => ({
-  label: department.name,
-  href: categoryHref(department.slug),
-  count: productsUnder([department.slug]).length,
-}));
-
 /** The unfiltered catalog — the target of "shop all", "today's deals" and "new arrivals". */
 export default async function ProductsPage({ searchParams }: ProductsPageProps) {
   const query = parseCatalogQuery(await searchParams);
-  const result = runCatalogQuery(products, query);
+  // catalogQueryParams maps the URL (dollar min and max, hand-edited values) to a request catalog-service accepts.
+  const [result, counts] = await Promise.all([listProducts(catalogQueryParams(query)), getDepartmentCounts()]);
   const title = titleFor(query.deals);
   const facetPreserve = [
     ...toSearchParams({ ...query, types: [], min: undefined, max: undefined, rating: undefined, page: 1 }).entries(),
@@ -43,7 +36,7 @@ export default async function ProductsPage({ searchParams }: ProductsPageProps) 
       breadcrumbs={{ current: title }}
       rail={
         <>
-          <DepartmentList title="Departments" items={departmentItems} />
+          <DepartmentList title="Departments" items={departmentItems(counts)} />
           <FacetForm
             key={toSearchParams(query).toString()}
             selectedTypes={[]}

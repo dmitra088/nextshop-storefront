@@ -5,9 +5,34 @@ page, the catalog, product pages, search, guest order tracking, the sign-in page
 (Caddy, behind CloudFront in production) routes `/cart`, `/checkout`, `/order` to the checkout zone, `/account` to the
 account zone, `/admin` to the admin zone and `/api/*` to the services; everything else comes here.
 
-Shared chrome, mock commerce data, cookie stores, zone routing and auth helpers come from
+Shared chrome, the catalog client, mock commerce data, cookie stores, zone routing and auth helpers come from
 [`@dmitra088/nextshop-web-kit`](https://github.com/dmitra088/nextshop-web-kit). The workspace's `docs/contracts.md`
 is the binding contract (routes, ports, env, cookies, auth behaviour, Docker, CI).
+
+## Where the data comes from
+
+- **Catalog: catalog-service.** The home page's rails, `/products`, `/category/...`, `/search` and the product page
+  read `catalog_db` through web-kit's `api/catalog` (`listProducts`, `getDepartmentCounts`, `refineSearch`,
+  `getProduct`). The calls run on the server only, straight to `CATALOG_INTERNAL_URL`, and Next's fetch cache keeps each
+  answer for 30 s, so a page can lag an admin edit (stock included) by up to 30 s. Labels, order and links in the rails
+  and breadcrumbs still come from web-kit's static taxonomy; only the counts come from the service.
+- **Sign-in: auth-service** (`AUTH_INTERNAL_URL` on the server, `/api/auth` from the browser).
+- **Still demo data:** the cart (`addToCart` checks web-kit's compiled mock catalog), the wishlist and the product
+  page's saved state (`wishlist` cookie), and guest order tracking (`orders` cookie plus the seed orders).
+
+What the catalog pages do with the service's answers:
+
+| Case | Page |
+|---|---|
+| A category path the taxonomy doesn't have, or a malformed product id (not `1` to `999999999`) | 404, without a call |
+| A draft or unknown product | 404 |
+| An archived product | It still opens, with a "No longer available" notice instead of the buy box |
+| An active product at stock 0 | Both Add to cart buttons read "Out of stock" and are disabled; saving still works |
+| An active product at stock 1–5 | "Only N left" under the price |
+| catalog-service unreachable, timing out or answering 5xx | The error page (`app/error.tsx`) |
+
+Nothing calls catalog-service at build time: every catalog page reads the request (the shell, `searchParams` or
+`params`), and the home page waits for one with `connection()`, so `next build` works with the service stopped.
 
 ## Install
 
@@ -72,15 +97,18 @@ alone never does, so a stale cookie can't cause a redirect loop.
 ## Environment
 
 Server-side, read at runtime (never `NEXT_PUBLIC_*`), so one image runs everywhere. `instrumentation.ts` validates them
-with zod when the server starts; in production both URLs are required.
+with zod when the server starts; in production every URL is required, and outside production the local values below
+fill any gap.
 
 | Variable | Local | Production |
 |---|---|---|
 | `PUBLIC_URL` | `http://localhost:3000` (the gateway) | `https://dXXXX.cloudfront.net` |
 | `AUTH_INTERNAL_URL` | `http://localhost:4000` | `http://auth-service:4000` |
+| `CATALOG_INTERNAL_URL` | `http://localhost:4001` | `http://catalog-service:4000` |
 | `GIT_SHA` | `dev` | set by the deploy workflow (build arg → env) |
 
-Copy `.env.example` to `.env.local` for local runs.
+Copy `.env.example` to `.env.local` for local runs. `npm run start` runs in production mode, so its `.env.local` needs
+every URL, `CATALOG_INTERNAL_URL` included.
 
 ## Local development
 
@@ -92,7 +120,9 @@ npm run dev -w zones/storefront               # just this zone, next dev on :310
 ```
 
 Browse through **http://localhost:3000**. On :3100 directly, other apps' paths answer `Not served by the storefront
-zone.` by design, and sign-in needs auth-service behind the gateway.
+zone.` by design, and sign-in needs auth-service behind the gateway. The catalog pages need catalog-service on :4001
+(the root `npm run dev` starts it); without it they show the error page, while `/track` and the sign-in pages still
+work.
 
 On its own, as CI does:
 
@@ -110,7 +140,7 @@ npm run dev
 | `npm run start` | `next start -p 3100` (for a quick local check; the image runs `node server.js`) |
 | `npm run lint` | ESLint (`eslint-config-next`, and `next/link` is banned: use `ZoneLink` / `ZoneNavLink`) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | vitest: checkout-step resume, pagination, env validation |
+| `npm test` | vitest: checkout-step resume, pagination, env validation, the catalog pages' calls (client stubbed) |
 
 ### Conventions
 

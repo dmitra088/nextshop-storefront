@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import type { Colour } from "@dmitra088/nextshop-web-kit/commerce/catalog";
+import type { Colour } from "@dmitra088/nextshop-web-kit/commerce/product";
 import { HeartIcon } from "@dmitra088/nextshop-web-kit/ui/icons";
 import Toast from "@dmitra088/nextshop-web-kit/ui/toast";
 import { addToCart, toggleWishlist, type AddToCartState, type WishlistState } from "@/lib/actions";
@@ -14,6 +14,8 @@ type BuyBoxProps = {
   priceLabel: string;
   colours: Colour[];
   saved: boolean;
+  /** Active but with no stock: both Add to cart buttons are disabled and say so. Saving still works. */
+  soldOut: boolean;
 };
 
 type ToastInfo = { at: number; text: string; ctaLabel: string; ctaHref: string };
@@ -46,7 +48,7 @@ function latestError(cart: AddToCartState, wish: WishlistState) {
  * offers the way on. On mobile the sticky buy bar replaces the tab bar; its buttons submit the forms above through the
  * form attribute. Saving needs an account, so a signed-out shopper is sent to sign in and back.
  */
-export default function BuyBox({ productId, priceLabel, colours, saved }: BuyBoxProps) {
+export default function BuyBox({ productId, priceLabel, colours, saved, soldOut }: BuyBoxProps) {
   const [cart, addAction, adding] = useActionState<AddToCartState, FormData>(addToCart, null);
   const [wish, wishAction, saving] = useActionState<WishlistState, FormData>(toggleWishlist, null);
   const [colour, setColour] = useState(colours[0]?.name);
@@ -124,8 +126,12 @@ export default function BuyBox({ productId, priceLabel, colours, saved }: BuyBox
               +
             </button>
           </div>
-          <button type="submit" disabled={adding} className="btn btn-primary min-w-[170px] flex-1 disabled:opacity-70">
-            {adding ? "Adding…" : "Add to cart"}
+          <button
+            type="submit"
+            disabled={adding || soldOut}
+            className="btn btn-primary min-w-[170px] flex-1 disabled:opacity-70"
+          >
+            {soldOut ? "Out of stock" : adding ? "Adding…" : "Add to cart"}
           </button>
         </div>
       </form>
@@ -163,10 +169,10 @@ export default function BuyBox({ productId, priceLabel, colours, saved }: BuyBox
         <button
           type="submit"
           form="buy-form"
-          disabled={adding}
+          disabled={adding || soldOut}
           className="btn btn-primary h-12 flex-1 disabled:opacity-70"
         >
-          {adding ? "Adding…" : `Add to cart · ${priceLabel}`}
+          {soldOut ? "Out of stock" : adding ? "Adding…" : `Add to cart · ${priceLabel}`}
         </button>
       </div>
 

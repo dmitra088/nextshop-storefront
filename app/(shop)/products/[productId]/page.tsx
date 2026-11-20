@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { discountPercent, getProduct, productTaxonomy, shortName } from "@dmitra088/nextshop-web-kit/commerce/catalog";
+import { cache } from "react";
+import { getProduct } from "@dmitra088/nextshop-web-kit/api/catalog";
 import {
   addDays,
   formatCount,
@@ -8,6 +9,7 @@ import {
   formatWeekdayDate,
   stars,
 } from "@dmitra088/nextshop-web-kit/commerce/format";
+import { discountPercent, productTaxonomy, shortName } from "@dmitra088/nextshop-web-kit/commerce/product";
 import { getWishlistIds } from "@dmitra088/nextshop-web-kit/server/wishlist";
 import Breadcrumbs from "@dmitra088/nextshop-web-kit/ui/breadcrumbs";
 import ZoneLink from "@dmitra088/nextshop-web-kit/ui/zone-link";
@@ -16,19 +18,36 @@ import ProductTabs from "./product-tabs";
 
 type ProductPageProps = { params: Promise<{ productId: string }> };
 
+/** Stock from 1 up to this shows "Only N left", the same range as the cart's low_stock (api.md). */
+const LOW_STOCK_MAX = 5;
+
+/**
+ * The page and its metadata read the product once per request. catalogFetch's timeout signal opts the fetch out of
+ * Next's request memoization, so React's cache shares the call instead. An unknown, draft or malformed id is
+ * undefined; a malformed one never reaches catalog-service.
+ */
+const productById = cache(getProduct);
+
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
-  const product = getProduct((await params).productId);
+  const product = await productById((await params).productId);
   return { title: product ? shortName(product) : "Product not found" };
 }
 
 /** Zone 2 · Decide. A terminus, not a branch: sub-content stays on this route as tabs with hash anchors. */
 export default async function ProductDetailPage({ params }: ProductPageProps) {
   const { productId } = await params;
-  const product = getProduct(productId);
+  const product = await productById(productId);
   if (!product) notFound();
 
   const { trail } = productTaxonomy(product);
-  const saved = (await getWishlistIds()).includes(product.id);
+  // The product's own category, the last breadcrumb.
+  const shelf = trail[trail.length - 1];
+  // An archived product still opens, so links from old orders and wishlists keep working, but it can't be bought.
+  const buyable = product.status === "active";
+  // Stock can be up to 30 s old here (catalogFetch's cache); placing the order is what checks it.
+  const lowStock = buyable && product.stock >= 1 && product.stock <= LOW_STOCK_MAX;
+  // The wishlist is still the demo cookie. Saving is part of the buy box, so an unbuyable product doesn't read it.
+  const saved = buyable && (await getWishlistIds()).includes(product.id);
   const deliveryDate = formatWeekdayDate(addDays(new Date(), 7).toISOString());
 
   return (
@@ -75,14 +94,30 @@ export default async function ProductDetailPage({ params }: ProductPageProps) {
                 </span>
               </>
             )}
+            {lowStock && <p className="text-deal basis-full text-[13px] font-semibold">Only {product.stock} left</p>}
           </div>
 
-          <BuyBox
-            productId={product.id}
-            priceLabel={formatPrice(product.price)}
-            colours={product.colours ?? []}
-            saved={saved}
-          />
+          {buyable ? (
+            <BuyBox
+              productId={product.id}
+              priceLabel={formatPrice(product.price)}
+              colours={product.colours ?? []}
+              saved={saved}
+              soldOut={product.stock === 0}
+            />
+          ) : (
+            // No Add to cart and no Save. The rest of the page stays, so the shopper can still read about it.
+            <div className="border-line-2 flex flex-col gap-1.5 rounded-[5px] border p-4">
+              <p className="text-[15px] font-semibold">No longer available</p>
+              <p className="text-muted text-[13px] leading-normal">
+                This product can&apos;t be ordered any more. Find something similar in{" "}
+                <ZoneLink href={shelf.href} className="text-accent hover:text-accent-strong underline">
+                  {shelf.label}
+                </ZoneLink>
+                .
+              </p>
+            </div>
+          )}
 
           <div className="border-line-2 text-muted flex flex-col gap-[9px] rounded-[5px] border p-4 text-[13px] leading-normal">
             <p>
