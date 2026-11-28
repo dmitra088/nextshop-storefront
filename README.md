@@ -171,10 +171,11 @@ docker build --secret id=npm_token,env=NODE_AUTH_TOKEN --build-arg GIT_SHA=$(git
   `true`, calls `dmitra088/nextshop-infra/.github/workflows/deploy-app.yml@main` with `app: storefront` and
   `health-path: /healthz`. That workflow builds the arm64 image, pushes it to ECR, rolls it out on the host and asserts
   the SHA `/healthz` reports through CloudFront.
-- **Dependabot**: monthly, grouped (`better-auth`, the NextShop kits, Next/React, runtime, tooling, actions).
+- **Dependabot**: monthly, grouped (`better-auth`, Next/React, runtime, tooling, actions). It ignores the NextShop
+  kits, which move with nextshop-infra's `scripts/bump-kit.mjs` after a kit release.
 
-The repository needs Read access to the `nextshop-web-kit` package (package settings → Manage Actions access) for CI,
-Dependabot and the image build.
+The repository needs Read access to the `nextshop-web-kit` package (package settings → Manage Actions access) for CI
+and the image build.
 
 ## License
 
