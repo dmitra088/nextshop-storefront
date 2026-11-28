@@ -1,5 +1,12 @@
 # nextshop-storefront
 
+[![CI](https://github.com/dmitra088/nextshop-storefront/actions/workflows/ci.yml/badge.svg)](https://github.com/dmitra088/nextshop-storefront/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+> Part of **[NextShop](https://github.com/dmitra088/nextshop-infra)**: Next.js 16 multi-zone microfrontends with Express 5 + PostgreSQL
+> services. [Live demo](https://140-245-254-0.sslip.io) · [Architecture](https://github.com/dmitra088/nextshop-infra/blob/main/docs/architecture.md) ·
+> [All ten repos](https://github.com/dmitra088/nextshop-infra#repos)
+
 The **default zone** of NextShop's Next.js 16 multi-zones setup. It serves every path no other app claims: the home
 page, the catalog, product pages, search, guest order tracking, the sign-in pages and the site-wide 404. The gateway
 (Caddy, behind CloudFront in production) routes `/cart`, `/checkout`, `/order` to the checkout zone, `/account` to the
@@ -168,3 +175,7 @@ docker build --secret id=npm_token,env=NODE_AUTH_TOKEN --build-arg GIT_SHA=$(git
 
 The repository needs Read access to the `nextshop-web-kit` package (package settings → Manage Actions access) for CI,
 Dependabot and the image build.
+
+## License
+
+[MIT](LICENSE) © 2026 Debjoy Mitra
