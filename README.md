@@ -5,7 +5,7 @@
 
 > Part of **[NextShop](https://github.com/dmitra088/nextshop-infra)**: Next.js 16 multi-zone microfrontends with Express 5 + PostgreSQL
 > services. [Live demo](https://140-245-254-0.sslip.io) · [Architecture](https://github.com/dmitra088/nextshop-infra/blob/main/docs/architecture.md) ·
-> [All ten repos](https://github.com/dmitra088/nextshop-infra#repos)
+> [All eleven repos](https://github.com/dmitra088/nextshop-infra#repos)
 
 The **default zone** of NextShop's Next.js 16 multi-zones setup. It serves every path no other app claims: the home
 page, the catalog, product pages, search, guest order tracking, the sign-in pages and the site-wide 404. The gateway
