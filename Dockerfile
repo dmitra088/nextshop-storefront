@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # nextshop-storefront: the default Next.js zone as a standalone server. nextshop-infra's deploy-app.yml builds it for
-# linux/arm64:
+# the deploy target's platform (linux/amd64 for the Oracle VM, linux/arm64 on AWS). To build it locally:
 #   docker build --secret id=npm_token,env=NODE_AUTH_TOKEN --build-arg GIT_SHA=$(git rev-parse HEAD) -t storefront .
 # The npm token (read:packages, for @dmitra088/nextshop-web-kit) is a BuildKit secret, never a build arg.
 

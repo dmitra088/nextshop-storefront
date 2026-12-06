@@ -9,7 +9,7 @@
 
 The **default zone** of NextShop's Next.js 16 multi-zones setup. It serves every path no other app claims: the home
 page, the catalog, product pages, search, guest order tracking, the sign-in pages and the site-wide 404. The gateway
-(Caddy, behind CloudFront in production) routes `/cart`, `/checkout`, `/order` to the checkout zone, `/account` to the
+(Caddy, behind CloudFront on AWS) routes `/cart`, `/checkout`, `/order` to the checkout zone, `/account` to the
 account zone, `/admin` to the admin zone and `/api/*` to the services; everything else comes here.
 
 Shared chrome, the catalog client, mock commerce data, cookie stores, zone routing and auth helpers come from
@@ -109,7 +109,7 @@ fill any gap.
 
 | Variable | Local | Production |
 |---|---|---|
-| `PUBLIC_URL` | `http://localhost:3000` (the gateway) | `https://dXXXX.cloudfront.net` |
+| `PUBLIC_URL` | `http://localhost:3000` (the gateway) | `https://140-245-254-0.sslip.io` (the VM; `https://dXXXX.cloudfront.net` on AWS) |
 | `AUTH_INTERNAL_URL` | `http://localhost:4000` | `http://auth-service:4000` |
 | `CATALOG_INTERNAL_URL` | `http://localhost:4001` | `http://catalog-service:4000` |
 | `GIT_SHA` | `dev` | set by the deploy workflow (build arg → env) |
@@ -169,8 +169,12 @@ docker build --secret id=npm_token,env=NODE_AUTH_TOKEN --build-arg GIT_SHA=$(git
 - **CI** (`.github/workflows/ci.yml`): on pull requests, `npm ci` then lint, typecheck, test, build.
 - **Deploy** (`.github/workflows/deploy.yml`): on push to `main`, once the repository variable `DEPLOY_ENABLED` is
   `true`, calls `dmitra088/nextshop-infra/.github/workflows/deploy-app.yml@main` with `app: storefront` and
-  `health-path: /healthz`. That workflow builds the arm64 image, pushes it to ECR, rolls it out on the host and asserts
-  the SHA `/healthz` reports through CloudFront.
+  `health-path: /healthz`. That workflow builds the image for the deploy target's platform, rolls it out and asserts
+  the SHA `/healthz` reports on the public URL. Today the target is the Oracle VM behind the live demo (linux/amd64,
+  streamed over SSH: `deploy/vps/README.md` in nextshop-infra); on AWS it would be arm64 via ECR, checked through
+  CloudFront. A deploy of today's `main` would fail its health check, though: in production the storefront won't start
+  without `CATALOG_INTERNAL_URL`, which nextshop-infra's `render-env.sh` doesn't write yet, and its catalog pages need
+  catalog-service, which isn't deployed anywhere yet (nextshop-infra's backend plan, B1b and B7).
 - **Dependabot**: monthly, grouped (`better-auth`, Next/React, runtime, tooling, actions). It ignores the NextShop
   kits, which move with nextshop-infra's `scripts/bump-kit.mjs` after a kit release.
 

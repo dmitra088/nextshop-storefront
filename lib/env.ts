@@ -18,7 +18,7 @@ const DEV_DEFAULTS = {
 } as const;
 
 const schema = z.object({
-  /** The gateway origin the browser sees (CloudFront in production). */
+  /** The gateway origin the browser sees (the site's public URL in production). */
   PUBLIC_URL: httpUrl("PUBLIC_URL"),
   /** Where server code reaches auth-service directly (the compose network in production). */
   AUTH_INTERNAL_URL: httpUrl("AUTH_INTERNAL_URL"),
