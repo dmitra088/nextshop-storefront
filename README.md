@@ -119,7 +119,7 @@ every URL, `CATALOG_INTERNAL_URL` included.
 
 ## Local development
 
-In the NextShop workspace (`nextshop-infra` with the repos cloned beside it), from the workspace root:
+From the workspace root (`nextshop-infra`, with this repo cloned inside it at `zones/storefront`):
 
 ```sh
 npm run dev                                   # everything, with the gateway on http://localhost:3000
